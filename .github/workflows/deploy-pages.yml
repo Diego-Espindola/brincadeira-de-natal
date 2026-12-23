@@ -12,7 +12,7 @@ permissions:
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   deploy:
@@ -21,9 +21,31 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/checkout@v5
+
+      # O Pages diferencia maiúsculas: falha aqui em vez de dar 404 no meio da festa.
+      - name: Conferir áudios do roteiro
+        run: |
+          faltando=0
+          while IFS= read -r arquivo; do
+            if [ ! -f "audio-demo/falas/$arquivo" ]; then
+              echo "::error::Falta audio-demo/falas/$arquivo"
+              faltando=1
+            fi
+          done < <(grep -oP "arquivo: '\K[^']+" index.html)
+          while IFS= read -r arquivo; do
+            if [ ! -f "audio-demo/musicas-fundo/$arquivo" ]; then
+              echo "::error::Falta audio-demo/musicas-fundo/$arquivo"
+              faltando=1
+            fi
+          done < <(grep -oP "^\s*'\Kmusica-[^']+" index.html)
+          exit $faltando
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v4
         with:
           path: .
+
       - id: deployment
         uses: actions/deploy-pages@v4

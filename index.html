@@ -1,0 +1,1032 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mesa de Som Natal</title>
+  <style>
+    :root {
+      --bg: #0f1412;
+      --card: #1a221e;
+      --panel: #111614;
+      --primary: #c41e3a;
+      --primary-hover: #a31830;
+      --accent: #2d6a4f;
+      --text: #f4f7f5;
+      --muted: #8a9590;
+      --border: #2a352f;
+      --speak-glow: #e9c46a;
+      --live: #e76f51;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      padding: 16px;
+    }
+
+    .container {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px 20px;
+      width: 100%;
+      max-width: 560px;
+      box-shadow: 0 10px 40px rgba(0, 0, 0, 0.45);
+    }
+
+    h1 {
+      font-size: 1.35rem;
+      font-weight: 600;
+      text-align: center;
+      margin-bottom: 20px;
+      letter-spacing: -0.02em;
+    }
+
+    .label {
+      font-size: 0.75rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    .display {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px 18px;
+      margin-bottom: 16px;
+      transition: border-color 0.3s, box-shadow 0.3s;
+    }
+
+    .display.speaking {
+      border-color: var(--speak-glow);
+      box-shadow: 0 0 0 1px rgba(233, 196, 106, 0.25);
+    }
+
+    .display.live {
+      border-color: var(--live);
+      box-shadow: 0 0 0 2px rgba(231, 111, 81, 0.35);
+    }
+
+    .display-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 10px;
+    }
+
+    .counter {
+      font-size: 1.1rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .step-title {
+      font-size: 1.6rem;
+      font-weight: 700;
+      margin-bottom: 12px;
+    }
+
+    .step-lines p {
+      font-size: 1.05rem;
+      line-height: 1.45;
+      margin-bottom: 8px;
+    }
+
+    .step-lines strong {
+      color: var(--speak-glow);
+    }
+
+    .step-lines.empty p {
+      color: var(--muted);
+      font-style: italic;
+    }
+
+    .status {
+      margin-top: 12px;
+      font-size: 0.85rem;
+      color: var(--muted);
+      min-height: 1.2em;
+    }
+
+    .display.live .status {
+      color: var(--live);
+      font-weight: 700;
+      font-size: 1rem;
+    }
+
+    .status.error {
+      color: #e9a089;
+    }
+
+    .next-hint {
+      font-size: 0.8rem;
+      color: var(--muted);
+      text-align: center;
+      margin-bottom: 16px;
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: 1fr 1.5fr 1fr;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    button {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      background: #252f2a;
+      color: var(--text);
+      transition: transform 0.1s, background 0.2s;
+    }
+
+    button:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    button:not(:disabled):hover {
+      background: #313e37;
+    }
+
+    button:not(:disabled):active {
+      transform: scale(0.97);
+    }
+
+    .controls button {
+      padding: 18px 8px;
+      font-size: 0.9rem;
+    }
+
+    .controls .btn-play {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+      font-size: 1rem;
+    }
+
+    .controls .btn-play:not(:disabled):hover {
+      background: var(--primary-hover);
+    }
+
+    .controls .btn-play.live {
+      background: var(--live);
+      border-color: var(--live);
+    }
+
+    .btn-wide {
+      width: 100%;
+      padding: 13px;
+      font-size: 0.88rem;
+      margin-bottom: 18px;
+    }
+
+    .music-panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin-bottom: 18px;
+    }
+
+    .music-title {
+      font-size: 0.95rem;
+      font-weight: 600;
+      margin-top: 4px;
+    }
+
+    .music-controls {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .music-controls button {
+      padding: 11px 10px;
+      font-size: 0.8rem;
+      border-radius: 10px;
+    }
+
+    .music-controls button.on {
+      border-color: var(--accent);
+      color: #7fd1a8;
+    }
+
+    .sliders {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      border-top: 1px solid var(--border);
+      padding-top: 18px;
+      margin-bottom: 18px;
+    }
+
+    .slider-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    input[type="range"] {
+      flex: 1;
+      max-width: 62%;
+      accent-color: var(--accent);
+    }
+
+    details {
+      border-top: 1px solid var(--border);
+      padding-top: 14px;
+    }
+
+    summary {
+      cursor: pointer;
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+
+    .roteiro-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .roteiro-list button {
+      width: 100%;
+      text-align: left;
+      padding: 8px 10px;
+      font-size: 0.85rem;
+      font-weight: 500;
+      border-radius: 8px;
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .roteiro-list button.done {
+      color: var(--muted);
+    }
+
+    .roteiro-list button.current {
+      border-color: var(--speak-glow);
+      font-weight: 700;
+    }
+
+    .roteiro-list .tag {
+      font-size: 0.72rem;
+      color: var(--live);
+    }
+
+    .shortcuts {
+      margin-top: 14px;
+      font-size: 0.72rem;
+      color: var(--muted);
+      text-align: center;
+      line-height: 1.5;
+    }
+
+    .btn-reset {
+      margin-top: 12px;
+      width: 100%;
+      padding: 10px;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 20, 18, 0.92);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      gap: 16px;
+      padding: 24px;
+      text-align: center;
+      z-index: 10;
+    }
+
+    .overlay[hidden] {
+      display: none;
+    }
+
+    .overlay button {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+      font-size: 1.2rem;
+      padding: 20px 36px;
+    }
+
+    .overlay p {
+      color: var(--muted);
+      font-size: 0.9rem;
+      max-width: 360px;
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+
+<div class="overlay" id="overlay">
+  <button type="button" id="btn-start">Abrir a mesa</button>
+  <p id="overlay-hint">O navegador só libera o som depois de um clique. A música de fundo começa aqui.</p>
+</div>
+
+<div class="container">
+  <h1>Mesa de Som Natal</h1>
+
+  <div class="display" id="display">
+    <div class="display-head">
+      <span class="label">Rodada</span>
+      <span class="counter" id="counter">—</span>
+    </div>
+    <div class="step-title" id="step-title">—</div>
+    <div class="step-lines" id="step-lines"></div>
+    <p class="status" id="status"></p>
+  </div>
+
+  <p class="next-hint" id="next-hint"></p>
+
+  <div class="controls">
+    <button type="button" id="btn-prev">Anterior</button>
+    <button type="button" class="btn-play" id="btn-play">Tocar</button>
+    <button type="button" id="btn-next">Próxima</button>
+  </div>
+
+  <button type="button" class="btn-wide" id="btn-replay" disabled>Ouvir de novo (sem vinheta)</button>
+
+  <div class="music-panel">
+    <span class="label">Música de fundo</span>
+    <p class="music-title" id="music-title">—</p>
+    <div class="music-controls">
+      <button type="button" id="btn-music-toggle">Fundo: pausado</button>
+      <button type="button" id="btn-music-skip">Próxima música</button>
+    </div>
+  </div>
+
+  <div class="sliders">
+    <div class="slider-row">
+      <span>Música</span>
+      <input type="range" id="vol-music" min="0" max="1" step="0.05" aria-label="Volume da música">
+    </div>
+    <div class="slider-row">
+      <span>Falas</span>
+      <input type="range" id="vol-voice" min="0" max="1" step="0.05" aria-label="Volume das falas">
+    </div>
+  </div>
+
+  <details>
+    <summary>Roteiro completo (clique para pular)</summary>
+    <ol class="roteiro-list" id="roteiro-list"></ol>
+    <p class="shortcuts">
+      Espaço: tocar / parar / concluir leitura · → próxima · ← anterior · R ouvir de novo · M próxima música
+    </p>
+    <button type="button" class="btn-reset" id="btn-reset">Recomeçar do início</button>
+  </details>
+</div>
+
+<script>
+  // ===================== CONFIGURAÇÃO =====================
+
+  // Volume da música quando não tem ninguém falando (0 a 1).
+  const VOLUME_MUSICA = 0.7;
+
+  // Quanto da música sobra enquanto uma fala toca, em relação ao volume acima.
+  // 0.05 = 5% (bem baixinho). 0 = silencia. 0.15 = era o valor antigo.
+  const MUSICA_DURANTE_FALA = 0.05;
+
+  // Volume das falas e da vinheta de atenção (0 a 1).
+  const VOLUME_FALA = 1;
+  const VOLUME_ATENCAO = 0.8;
+
+  // Toca a vinheta de atenção antes de cada rodada.
+  const TOCAR_ATENCAO = true;
+
+  // Duração das transições de volume da música (ms).
+  const FADE_DESCER_MS = 400;
+  const FADE_SUBIR_MS = 1200;
+
+  // Espera depois que a fala termina, antes de a música voltar (ms).
+  const ESPERA_ANTES_DE_SUBIR_MS = 600;
+
+  const PASTA_FALAS = 'audio-demo/falas';
+  const PASTA_MUSICAS = 'audio-demo/musicas-fundo';
+  const ARQUIVO_ATENCAO = 'audio-demo/efeito-atencao/atencao.mp3';
+
+  const MUSICAS = [
+    'musica-01.wav',
+    'musica-02.wav',
+    'musica-03.wav',
+    'musica-04.wav',
+    'musica-05.wav',
+    'musica-06.wav',
+    'musica-07.wav',
+    'musica-08.wav',
+    'musica-09.wav'
+  ];
+
+  // arquivo: null = sem áudio, alguém lê ao vivo. texto: null = texto não transcrito.
+  const ROTEIRO = [
+    {
+      titulo: 'Edna',
+      arquivo: 'edna.ogg',
+      falas: [['Edna', 'Troque seu presente com a pessoa da direita!']]
+    },
+    {
+      titulo: 'Fábio',
+      arquivo: 'fabio.ogg',
+      falas: [['Fábio', 'Número 13, troque com alguém que esteja usando vermelho!']]
+    },
+    {
+      titulo: 'Gabriel',
+      arquivo: 'gabriel.ogg',
+      falas: [['Gabriel', 'Agora passe duas vezes para a esquerda.']]
+    },
+    {
+      titulo: 'Wilson',
+      arquivo: 'wilson.ogg',
+      falas: [['Wilson', 'Todos passem seus presentes para a esquerda, pulando quem está aí do seu lado!']]
+    },
+    {
+      titulo: 'Camili',
+      arquivo: 'Camili.wav',
+      falas: [['Camili', 'Presente número 7, troque com a pessoa mais animada da festa!']]
+    },
+    {
+      titulo: 'Intervenção 1 — Vô e Vó',
+      arquivo: 'intervencao1.ogg',
+      falas: [
+        ['Vô Pedro', 'Eita que já começou a bagunça! Agora ninguém pode reclamar, porque é surpresa!'],
+        ['Vó Teonília', 'Isso mesmo! Não vale brigar, fazer cara feia ou ficar de olho grande no presente do vizinho!'],
+        ['Vô Pedro', 'No final, cada um vai ficar com o que estiver nas mãos. E lembrem-se: o melhor presente é a gente estar junto, compartilhando alegria e dando boas risadas!']
+      ]
+    },
+    {
+      titulo: 'Willian e Alessandra',
+      arquivo: 'wil&ale.wav',
+      falas: [
+        ['Willian', 'Opa, hora do amor! Troque seu presente com o seu par ou cônjuge!'],
+        ['Alessandra', 'Quem não tem par, espera um pouquinho que na próxima rodada você dá o troco!']
+      ]
+    },
+    {
+      titulo: 'Diego',
+      arquivo: 'Diego.ogg',
+      falas: [['Diego', 'Ihhh! O presente tá inquieto! Todo mundo passando o presente duas pessoas para a direita!']]
+    },
+    {
+      titulo: 'Intervenção 2 — Vô e Vó',
+      arquivo: 'intervencao2.ogg',
+      falas: [
+        ['Vó Teonília', 'Calma, gente, segura esse pacote direito que eu tô vendo gente querendo espiar o que tem dentro!'],
+        ['Vô Pedro', 'É, eu tô de olho aqui do meu canto! Ninguém vai sair de mão abanando, mas a dança das cadeiras ainda não acabou. Presta atenção no próximo!']
+      ]
+    },
+    {
+      titulo: 'Mairim',
+      arquivo: 'mairim.ogg',
+      falas: [['Mairim', 'Atenção na roda: Número 10, troque seu presente com a pessoa mais velha da brincadeira!']]
+    },
+    {
+      titulo: 'Roberto',
+      arquivo: 'Roberto.ogg',
+      falas: [['Roberto', 'Que confusão! Números 2, 4 e 6, agora troquem com alguém que esteja usando óculos! Não vale ficar com o seu. Se não tiver gente de óculos pra todo mundo, o número mais alto não precisa trocar.']]
+    },
+    {
+      titulo: 'Dalma',
+      arquivo: 'Dalma.ogg',
+      falas: [['Dalma', 'Olha o olho vivo! Número 1, faça uma troca de presente com o último número da roda.']]
+    },
+    {
+      titulo: 'Intervenção 3 — Vô e Vó',
+      arquivo: 'intervencao3.ogg',
+      falas: [
+        ['Vô Pedro', 'Vó, você tá vendo a cara de desespero de uns aí que tavam com pacote bonito e perderam?'],
+        ['Vó Teonília', 'Tô vendo, Pedro! Mas não se apeguem muito não, que a brincadeira tá chegando na reta final e tudo ainda pode mudar!']
+      ]
+    },
+    {
+      titulo: 'Dalton',
+      arquivo: 'Dalton.ogg',
+      falas: [['Dalton', 'Rodou, rodou! Todos passem seus presentes para duas pessoas à esquerda!']]
+    },
+    {
+      titulo: 'Bruna',
+      arquivo: 'Bruna.ogg',
+      falas: [['Bruna', 'Surpresa de Natal! Troque seu presente com alguém que tenha a mesma inicial do seu nome! Se não tiver ninguém com a mesma letra, pode segurar o seu.']]
+    },
+    {
+      titulo: 'Edson',
+      arquivo: 'edson.ogg',
+      falas: [['Edson', 'Agora é hora da justiça: o maior presente da roda deve ser trocado com o menor!']]
+    },
+    {
+      titulo: 'Evanilda',
+      arquivo: 'evanilda.ogg',
+      falas: [['Evanilda', 'Quem está de sandália troca com quem está de tenis']]
+    },
+    {
+      titulo: 'Encerramento — Vô e Vó',
+      arquivo: 'Encerramento.wav',
+      falas: [
+        ['Vó Teonília', 'ATENÇÃO, família! Olhe para o seu vizinho da direita, dê um abraço, deseje um Feliz Natal e entregue o presente que está na sua mão.'],
+        ['Vô Pedro', 'Pronto! A gente declara que a brincadeira terminou! Pode abrir os presentes e Feliz Natal pra todo mundo!']
+      ]
+    }
+  ];
+
+  const CHAVE_SESSAO = 'mesaSomNatal.roteiro.v1';
+
+  // =========================================================
+
+  const ESTADO = { PARADO: 'parado', ATENCAO: 'atencao', FALANDO: 'falando', AO_VIVO: 'aoVivo' };
+
+  let passoAtual = 0;
+  let ultimoTocado = -1;
+  let estado = ESTADO.PARADO;
+  let avancarAoTerminar = false;
+  let sequencia = 0;
+  let musicaAtual = 0;
+  let musicaLigada = false;
+  let musicaAbaixada = false;
+  let fadeRaf = null;
+  let timerSubir = null;
+  let erroFala = '';
+
+  const musica = new Audio();
+  const fala = new Audio();
+  const atencao = new Audio(ARQUIVO_ATENCAO);
+  const preCarga = new Audio();
+  musica.preload = 'auto';
+  fala.preload = 'auto';
+  atencao.preload = 'auto';
+  preCarga.preload = 'auto';
+
+  const el = {
+    overlay: document.getElementById('overlay'),
+    btnStart: document.getElementById('btn-start'),
+    overlayHint: document.getElementById('overlay-hint'),
+    display: document.getElementById('display'),
+    counter: document.getElementById('counter'),
+    stepTitle: document.getElementById('step-title'),
+    stepLines: document.getElementById('step-lines'),
+    status: document.getElementById('status'),
+    nextHint: document.getElementById('next-hint'),
+    btnPrev: document.getElementById('btn-prev'),
+    btnPlay: document.getElementById('btn-play'),
+    btnNext: document.getElementById('btn-next'),
+    btnReplay: document.getElementById('btn-replay'),
+    musicTitle: document.getElementById('music-title'),
+    btnMusicToggle: document.getElementById('btn-music-toggle'),
+    btnMusicSkip: document.getElementById('btn-music-skip'),
+    volMusic: document.getElementById('vol-music'),
+    volVoice: document.getElementById('vol-voice'),
+    roteiroList: document.getElementById('roteiro-list'),
+    btnReset: document.getElementById('btn-reset')
+  };
+
+  function url(pasta, arquivo) {
+    return pasta + '/' + encodeURIComponent(arquivo);
+  }
+
+  function urlFala(passo) {
+    return url(PASTA_FALAS, passo.arquivo);
+  }
+
+  // ---------- sessão (sobrevive a recarregar a página no meio do evento) ----------
+
+  function salvarSessao() {
+    try {
+      localStorage.setItem(CHAVE_SESSAO, JSON.stringify({
+        passoAtual: passoAtual,
+        musicaAtual: musicaAtual,
+        volMusica: el.volMusic.value,
+        volFala: el.volVoice.value
+      }));
+    } catch (err) {
+      /* storage indisponível */
+    }
+  }
+
+  function restaurarSessao() {
+    try {
+      const dados = JSON.parse(localStorage.getItem(CHAVE_SESSAO) || 'null');
+      if (!dados) {
+        return false;
+      }
+      passoAtual = Math.min(Math.max(0, dados.passoAtual | 0), ROTEIRO.length - 1);
+      musicaAtual = Math.min(Math.max(0, dados.musicaAtual | 0), MUSICAS.length - 1);
+      if (dados.volMusica != null) {
+        el.volMusic.value = dados.volMusica;
+      }
+      if (dados.volFala != null) {
+        el.volVoice.value = dados.volFala;
+      }
+      return passoAtual > 0;
+    } catch (err) {
+      return false;
+    }
+  }
+
+  // ---------- música de fundo ----------
+
+  function volumeMusica() {
+    const base = parseFloat(el.volMusic.value);
+    return musicaAbaixada ? base * MUSICA_DURANTE_FALA : base;
+  }
+
+  function fadeMusica(duracaoMs) {
+    if (fadeRaf !== null) {
+      cancelAnimationFrame(fadeRaf);
+    }
+    const inicio = musica.volume;
+    const alvo = volumeMusica();
+    const t0 = performance.now();
+
+    function passo(agora) {
+      const t = Math.min(1, (agora - t0) / duracaoMs);
+      const suave = t * t * (3 - 2 * t);
+      musica.volume = inicio + (alvo - inicio) * suave;
+      fadeRaf = t < 1 ? requestAnimationFrame(passo) : null;
+    }
+    fadeRaf = requestAnimationFrame(passo);
+  }
+
+  function abaixarMusica() {
+    clearTimeout(timerSubir);
+    musicaAbaixada = true;
+    fadeMusica(FADE_DESCER_MS);
+  }
+
+  function subirMusica(esperaMs) {
+    clearTimeout(timerSubir);
+    timerSubir = setTimeout(function () {
+      musicaAbaixada = false;
+      fadeMusica(FADE_SUBIR_MS);
+    }, esperaMs);
+  }
+
+  function carregarMusica() {
+    musica.src = url(PASTA_MUSICAS, MUSICAS[musicaAtual]);
+    musica.volume = volumeMusica();
+  }
+
+  function ligarMusica() {
+    if (!musica.src) {
+      carregarMusica();
+    }
+    musica.play().then(function () {
+      musicaLigada = true;
+      atualizarTela();
+    }).catch(function () {
+      musicaLigada = false;
+      atualizarTela();
+    });
+  }
+
+  function desligarMusica() {
+    musica.pause();
+    musicaLigada = false;
+    atualizarTela();
+  }
+
+  function proximaMusica() {
+    const tocava = musicaLigada || musica.ended;
+    musicaAtual = (musicaAtual + 1) % MUSICAS.length;
+    carregarMusica();
+    salvarSessao();
+    if (tocava) {
+      ligarMusica();
+    } else {
+      atualizarTela();
+    }
+  }
+
+  musica.addEventListener('ended', proximaMusica);
+  musica.addEventListener('error', function () {
+    if (musicaLigada) {
+      proximaMusica();
+    }
+  });
+
+  // ---------- falas ----------
+
+  function tocarAtencao(id) {
+    return new Promise(function (resolve) {
+      if (!TOCAR_ATENCAO) {
+        resolve();
+        return;
+      }
+      const fim = function () {
+        atencao.removeEventListener('ended', fim);
+        atencao.removeEventListener('error', fim);
+        resolve();
+      };
+      atencao.addEventListener('ended', fim);
+      atencao.addEventListener('error', fim);
+      atencao.currentTime = 0;
+      atencao.volume = VOLUME_ATENCAO * parseFloat(el.volVoice.value);
+      atencao.play().catch(fim);
+    }).then(function () {
+      return id === sequencia;
+    });
+  }
+
+  function interromper() {
+    sequencia++;
+    atencao.pause();
+    fala.pause();
+    estado = ESTADO.PARADO;
+  }
+
+  function tocar(indice, comAtencao) {
+    const passo = ROTEIRO[indice];
+    interromper();
+    const id = sequencia;
+    erroFala = '';
+    ultimoTocado = indice;
+    avancarAoTerminar = comAtencao;
+    estado = ESTADO.ATENCAO;
+    abaixarMusica();
+    atualizarTela();
+
+    const inicio = comAtencao ? tocarAtencao(id) : Promise.resolve(true);
+    inicio.then(function (aindaValido) {
+      if (!aindaValido) {
+        return;
+      }
+      if (!passo.arquivo) {
+        estado = ESTADO.AO_VIVO;
+        atualizarTela();
+        return;
+      }
+      estado = ESTADO.FALANDO;
+      fala.src = urlFala(passo);
+      fala.volume = parseFloat(el.volVoice.value);
+      atualizarTela();
+      fala.play().catch(function () {
+        if (id === sequencia) {
+          falhaNaFala(passo);
+        }
+      });
+    });
+  }
+
+  function falhaNaFala(passo) {
+    interromper();
+    erroFala = 'Não consegui tocar ' + passo.arquivo + '. Leia o texto ao vivo ou tente de novo.';
+    subirMusica(0);
+    atualizarTela();
+  }
+
+  function concluirPasso() {
+    const avancar = avancarAoTerminar && ultimoTocado === passoAtual;
+    interromper();
+    subirMusica(ESPERA_ANTES_DE_SUBIR_MS);
+    if (avancar && passoAtual < ROTEIRO.length - 1) {
+      passoAtual++;
+    }
+    salvarSessao();
+    preCarregarPasso();
+    atualizarTela();
+  }
+
+  fala.addEventListener('ended', concluirPasso);
+  fala.addEventListener('error', function () {
+    if (estado === ESTADO.FALANDO && ultimoTocado >= 0) {
+      falhaNaFala(ROTEIRO[ultimoTocado]);
+    }
+  });
+
+  function preCarregarPasso() {
+    const passo = ROTEIRO[passoAtual];
+    if (passo.arquivo && estado === ESTADO.PARADO) {
+      preCarga.src = urlFala(passo);
+    }
+  }
+
+  // ---------- ações ----------
+
+  function acaoPrincipal() {
+    if (estado === ESTADO.AO_VIVO) {
+      concluirPasso();
+    } else if (estado === ESTADO.PARADO) {
+      tocar(passoAtual, true);
+    } else {
+      interromper();
+      subirMusica(0);
+      atualizarTela();
+    }
+  }
+
+  function irPara(indice) {
+    if (indice < 0 || indice >= ROTEIRO.length) {
+      return;
+    }
+    if (estado !== ESTADO.PARADO) {
+      interromper();
+      subirMusica(0);
+    }
+    passoAtual = indice;
+    erroFala = '';
+    salvarSessao();
+    preCarregarPasso();
+    atualizarTela();
+  }
+
+  function ouvirDeNovo() {
+    if (ultimoTocado >= 0 && ROTEIRO[ultimoTocado].arquivo) {
+      tocar(ultimoTocado, false);
+    }
+  }
+
+  function recomecar() {
+    if (!confirm('Voltar para a primeira rodada?')) {
+      return;
+    }
+    ultimoTocado = -1;
+    irPara(0);
+  }
+
+  // ---------- tela ----------
+
+  function renderizarFalas(passo) {
+    el.stepLines.innerHTML = '';
+    const semTexto = passo.falas.every(function (f) { return !f[1]; });
+    el.stepLines.classList.toggle('empty', semTexto);
+    passo.falas.forEach(function (f) {
+      const p = document.createElement('p');
+      const quem = document.createElement('strong');
+      quem.textContent = f[0] + ': ';
+      p.appendChild(quem);
+      p.appendChild(document.createTextNode(f[1] || '(texto não transcrito — ouça o áudio)'));
+      el.stepLines.appendChild(p);
+    });
+  }
+
+  function textoStatus(passo) {
+    if (erroFala) {
+      return erroFala;
+    }
+    switch (estado) {
+      case ESTADO.ATENCAO:
+        return 'Vinheta de atenção…';
+      case ESTADO.FALANDO:
+        return 'Tocando a fala…';
+      case ESTADO.AO_VIVO:
+        return 'SEM ÁUDIO — leia o texto ao vivo agora. Clique em "Terminou a leitura" ao acabar.';
+      default:
+        if (!passo.arquivo) {
+          return 'Sem áudio: vai tocar a vinheta e alguém lê o texto ao vivo.';
+        }
+        return passoAtual === ROTEIRO.length - 1 && ultimoTocado === passoAtual
+          ? 'Fim do roteiro. Feliz Natal!'
+          : 'Pronto para tocar.';
+    }
+  }
+
+  function atualizarTela() {
+    const passo = ROTEIRO[estado === ESTADO.PARADO ? passoAtual : ultimoTocado];
+    const indiceMostrado = estado === ESTADO.PARADO ? passoAtual : ultimoTocado;
+
+    el.counter.textContent = (indiceMostrado + 1) + ' de ' + ROTEIRO.length;
+    el.stepTitle.textContent = passo.titulo;
+    renderizarFalas(passo);
+    el.status.textContent = textoStatus(passo);
+    el.status.classList.toggle('error', !!erroFala);
+    el.display.classList.toggle('speaking', estado === ESTADO.ATENCAO || estado === ESTADO.FALANDO);
+    el.display.classList.toggle('live', estado === ESTADO.AO_VIVO);
+
+    const proximo = ROTEIRO[indiceMostrado + 1];
+    el.nextHint.textContent = proximo ? 'Depois: ' + proximo.titulo + (proximo.arquivo ? '' : ' (ao vivo)') : 'Última rodada';
+
+    if (estado === ESTADO.AO_VIVO) {
+      el.btnPlay.textContent = 'Terminou a leitura';
+    } else if (estado === ESTADO.PARADO) {
+      el.btnPlay.textContent = passo.arquivo ? 'Tocar' : 'Chamar (ao vivo)';
+    } else {
+      el.btnPlay.textContent = 'Parar';
+    }
+    el.btnPlay.classList.toggle('live', estado === ESTADO.AO_VIVO);
+    el.btnPrev.disabled = passoAtual <= 0;
+    el.btnNext.disabled = passoAtual >= ROTEIRO.length - 1;
+    el.btnReplay.disabled = ultimoTocado < 0 || !ROTEIRO[ultimoTocado].arquivo;
+
+    el.musicTitle.textContent = 'Música ' + (musicaAtual + 1) + ' de ' + MUSICAS.length;
+    el.btnMusicToggle.textContent = musicaLigada ? 'Fundo: tocando' : 'Fundo: pausado';
+    el.btnMusicToggle.classList.toggle('on', musicaLigada);
+
+    Array.prototype.forEach.call(el.roteiroList.children, function (li, i) {
+      const btn = li.firstChild;
+      btn.classList.toggle('current', i === passoAtual);
+      btn.classList.toggle('done', i < passoAtual);
+    });
+  }
+
+  function montarLista() {
+    ROTEIRO.forEach(function (passo, i) {
+      const li = document.createElement('li');
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = (i + 1) + '. ' + passo.titulo;
+      if (!passo.arquivo) {
+        const tag = document.createElement('span');
+        tag.className = 'tag';
+        tag.textContent = 'ao vivo';
+        btn.appendChild(tag);
+      }
+      btn.addEventListener('click', function () { irPara(i); });
+      li.appendChild(btn);
+      el.roteiroList.appendChild(li);
+    });
+  }
+
+  // ---------- eventos ----------
+
+  el.btnStart.addEventListener('click', function () {
+    el.overlay.hidden = true;
+    ligarMusica();
+    preCarregarPasso();
+  });
+
+  el.btnPlay.addEventListener('click', acaoPrincipal);
+  el.btnNext.addEventListener('click', function () { irPara(passoAtual + 1); });
+  el.btnPrev.addEventListener('click', function () { irPara(passoAtual - 1); });
+  el.btnReplay.addEventListener('click', ouvirDeNovo);
+  el.btnReset.addEventListener('click', recomecar);
+  el.btnMusicSkip.addEventListener('click', proximaMusica);
+  el.btnMusicToggle.addEventListener('click', function () {
+    if (musicaLigada) {
+      desligarMusica();
+    } else {
+      ligarMusica();
+    }
+  });
+
+  el.volMusic.addEventListener('input', function () {
+    fadeMusica(150);
+    salvarSessao();
+  });
+
+  el.volVoice.addEventListener('input', function () {
+    fala.volume = parseFloat(el.volVoice.value);
+    atencao.volume = VOLUME_ATENCAO * parseFloat(el.volVoice.value);
+    salvarSessao();
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (!el.overlay.hidden || e.target.tagName === 'INPUT' || e.repeat) {
+      return;
+    }
+    const acoes = {
+      Space: acaoPrincipal,
+      ArrowRight: function () { irPara(passoAtual + 1); },
+      ArrowLeft: function () { irPara(passoAtual - 1); },
+      KeyR: ouvirDeNovo,
+      KeyM: proximaMusica
+    };
+    if (acoes[e.code]) {
+      e.preventDefault();
+      // Sem isso, Espaço com um botão focado dispara o clique do botão também.
+      document.activeElement.blur();
+      acoes[e.code]();
+    }
+  });
+
+  // ---------- início ----------
+
+  el.volMusic.value = VOLUME_MUSICA;
+  el.volVoice.value = VOLUME_FALA;
+  if (restaurarSessao()) {
+    el.overlayHint.textContent = 'Sessão anterior encontrada: continua na rodada '
+      + (passoAtual + 1) + ' (' + ROTEIRO[passoAtual].titulo + '). Para voltar ao início, use "Recomeçar" no fim da página.';
+  }
+  montarLista();
+  carregarMusica();
+  atualizarTela();
+</script>
+
+</body>
+</html>
